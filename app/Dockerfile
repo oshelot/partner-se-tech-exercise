@@ -1,22 +1,19 @@
-FROM python:3.11-slim
-
+# syntax=docker/dockerfile:1
+FROM cgr.dev/chainguard/python:latest-dev AS build
 WORKDIR /app
+COPY requirements.txt .
+RUN --mount=type=secret,id=netrc,target=/home/nonroot/.netrc,uid=65532,gid=65532 \
+    python -m venv /app/venv && \
+    /app/venv/bin/pip install --no-cache-dir -r requirements.txt && \
+    /app/venv/bin/pip uninstall -y pip
+COPY . .
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
-    vim \
-    netcat-traditional \
-    && rm -rf /var/lib/apt/lists/*
+FROM cgr.dev/chainguard/python:latest
+WORKDIR /app
+COPY --from=build /app /app
+ENV PATH="/app/venv/bin:$PATH"
 
-COPY . /app
-
-RUN pip install --no-cache-dir -r requirements.txt
-
-ENV FLASK_APP=app.py
-ENV FLASK_ENV=development
-ENV PYTHONDONTWRITEBYTECODE=1
-ENV PYTHONUNBUFFERED=1
-
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 EXPOSE 8000
-
-ENTRYPOINT ["/app/entrypoint.sh"]
+ENTRYPOINT ["/app/venv/bin/gunicorn"]
+CMD ["--bind", "0.0.0.0:8000", "--workers", "2", "app:app"]

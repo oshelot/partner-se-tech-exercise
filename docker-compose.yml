@@ -1,29 +1,25 @@
-version: '3.9'
 services:
   web:
     build:
       context: ./app
+      secrets:
+      - netrc
     ports:
       - "8000:8000"
-    environment:
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/todos
-      SECRET_KEY: not-so-secret
+    env_file: .env
     depends_on:
       - db
-    volumes:
-      - ./app:/app
 
   db:
     image: postgres:15
-    ports:
-      - "5432:5432"
-    environment:
-      POSTGRES_DB: todos
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+    env_file: .env
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
 
 volumes:
   postgres_data:
+
+secrets:
+  netrc:
+    file: ${HOME}/.netrc
